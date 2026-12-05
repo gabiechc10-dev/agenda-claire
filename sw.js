@@ -1,9 +1,10 @@
 const prefix = "agenda-claire:" + self.registration.scope + ":";
-const version = prefix + "2";
+const version = prefix + "3";
 const assets = ["./", "./claire.css", "./claire.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(version).then((cache) => cache.addAll(assets)));
+  const requests = assets.map((path) => new Request(new URL(path, self.registration.scope), { cache: "reload" }));
+  event.waitUntil(caches.open(version).then((cache) => cache.addAll(requests)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (event) => {
   event.waitUntil(caches.keys().then((keys) => Promise.all(keys
