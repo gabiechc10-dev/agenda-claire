@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#f6f0e7">
+<title>Agenda de Claire</title>
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="stylesheet" href="./claire.css">
+<script defer src="./claire.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Ir a la agenda</a>
+<main id="main">
+  <header class="welcome">
+    <div><p class="brand">Agenda de Claire</p><h1 id="greeting">Hola, Claire</h1><p id="today-label"></p></div>
+    <div class="actions"><button id="organize" class="primary">Organizar mi día</button><button id="add">Añadir</button></div>
+  </header>
+  <nav class="views" aria-label="Vistas del calendario">
+    <button data-view="day" aria-pressed="true">Hoy</button><button data-view="week" aria-pressed="false">Semana</button><button data-view="month" aria-pressed="false">Mes</button><button data-view="year" aria-pressed="false">Año</button>
+  </nav>
+  <div class="datebar">
+    <div class="actions"><button id="back" aria-label="Periodo anterior">←</button><button id="forward" aria-label="Periodo siguiente">→</button><h2 id="period"></h2></div>
+    <label>Ver <select id="filter"><option value="">Todo</option><option>Personal</option><option>Trabajo</option></select></label>
+  </div>
+  <p id="status" role="status"></p>
+  <section id="start" class="card introduction" hidden>
+    <h2>Tu agenda está lista para empezar</h2>
+    <p>Configura una rutina con el asistente o anota tu primer compromiso cuando quieras.</p>
+    <div class="actions"><button class="primary" id="configure-start">Configurar mi horario</button><button id="skip-start">Empezar en blanco</button></div>
+  </section>
+  <section id="day" class="day-layout">
+    <article class="card"><h2>Horario</h2><div id="schedule" class="items"></div></article>
+    <article class="card"><h2>Pendientes</h2><div id="tasks" class="items"></div></article>
+  </section>
+  <section id="calendar" hidden aria-label="Calendario"></section>
+  <section id="extras" class="extras">
+    <article class="card"><h2>Hábitos</h2><div id="habits" class="items"></div><form id="habit-form" class="actions"><input name="habit" required maxlength="90" aria-label="Nuevo hábito" placeholder="Nuevo hábito"><button>Añadir hábito</button></form></article>
+    <article class="card"><h2>Versículo del día</h2><p>Reina-Valera 1960</p><p id="verse" hidden></p><a id="verse-link" href="https://www.bible.com/es/verse-of-the-day" target="_blank" rel="noopener noreferrer">Ver versículo en YouVersion ↗</a><p><a id="rvr" href="https://www.bible.com/es/versions/149-rvr1960-biblia-reina-valera-1960" target="_blank" rel="noopener noreferrer">Abrir la Biblia RVR1960 ↗</a></p></article>
+    <article class="card journal"><details id="journal"><summary>Mi diario</summary><form id="journal-form"><label>¿Qué te gustaría recordar de este día?<textarea name="note" rows="4" maxlength="12000"></textarea></label><button>Guardar reflexión</button></form></details></article>
+  </section>
+  <footer><button id="configure">Configurar mi horario</button><details><summary>Instalar en el iPad</summary><p>Abre esta agenda en Safari. Toca Compartir → Añadir a pantalla de inicio → Añadir. Si aparece «Abrir como app web», déjalo activado.</p></details></footer>
+</main>
+<dialog id="entry-dialog" aria-labelledby="entry-title">
+  <form id="entry-form">
+    <h2 id="entry-title">Añadir</h2>
+    <label>Tipo<select name="kind"><option>Compromiso</option><option>Pendiente</option><option>Fecha importante</option><option>Vacaciones</option><option>Proyecto o meta</option></select></label>
+    <label>Nombre<input name="title" required maxlength="120"></label>
+    <div class="form-grid"><label>Área<select name="area"><option>Personal</option><option>Trabajo</option></select></label><label>Fecha<input name="date" type="date" required></label></div>
+    <div class="form-grid"><label>Hora de inicio<input name="time" type="time"></label><label>Hora de fin<input name="end" type="time"></label></div>
+    <label>Fecha de fin (opcional)<input name="until" type="date"></label>
+    <label>Detalles o etapas<textarea name="notes" rows="3" maxlength="3000"></textarea></label>
+    <label class="check"><input name="fixed" type="checkbox"> Mantener fijo al reorganizar</label>
+    <label>Aviso de Google Calendar<select name="notice"><option value="">Sin aviso solicitado</option><option value="5">5 minutos antes</option><option value="15">15 minutos antes</option><option value="30">30 minutos antes</option><option value="60">1 hora antes</option><option value="1440">1 día antes</option></select></label>
+    <p class="hint">El aviso se configura al guardar el evento en Google Calendar.</p>
+    <div class="actions"><button class="primary">Guardar</button><button type="button" data-close>Cancelar</button><button type="button" id="delete-entry" hidden>Eliminar</button></div>
+  </form>
+</dialog>
+<dialog id="assistant-dialog" aria-labelledby="assistant-title">
+  <form id="assistant-form"><p class="brand">Asistente de Claire</p><h2 id="assistant-title"></h2><div id="assistant-body"></div><div class="actions"><button id="assistant-next" class="primary">Continuar</button><button type="button" id="assistant-back">Atrás</button><button type="button" data-close>Cancelar</button></div></form>
+</dialog>
+</body>
+</html>
