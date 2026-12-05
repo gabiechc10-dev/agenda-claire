@@ -1,5 +1,5 @@
 const prefix = "agenda-claire:" + self.registration.scope + ":";
-const version = prefix + "1";
+const version = prefix + "2";
 const assets = ["./", "./claire.css", "./claire.js", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png"];
 
 self.addEventListener("install", (event) => {

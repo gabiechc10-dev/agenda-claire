@@ -66,6 +66,7 @@ let activeEntry;
 const entryDialog = $("entry-dialog");
 const entryForm = $("entry-form");
 const note = $("journal-form").elements.namedItem("note");
+const moodField = $("mood-form").elements.namedItem("mood");
 
 function setView(next, day = selected) {
   if (day !== selected && dirtyReflection && !confirm("¿Cambiar de día sin guardar la reflexión?")) return;
@@ -86,8 +87,18 @@ function planned(day) {
       ...block, ...overrides[block.id], kind: "Rutina", day, routine: true
     }));
   const entries = state.entries.filter((entry) => entry.day <= day && (entry.until || entry.day) >= day);
-  return [...routine, ...entries].sort((first, second) =>
+  const milestones = datedMilestones().filter((milestone) => milestone.day === day);
+  return [...routine, ...entries, ...milestones].sort((first, second) =>
     (first.time || "99").localeCompare(second.time || "99")
+  );
+}
+
+function datedMilestones() {
+  return state.entries.filter((entry) => entry.kind === "Proyecto o meta").flatMap((project) =>
+    (project.milestones || []).map((milestone, index) => ({
+      ...milestone, id: project.id + "-" + index, kind: "Hito", area: project.area,
+      time: "", title: project.title + " · " + milestone.title, projectId: project.id
+    }))
   );
 }
 
@@ -138,7 +149,9 @@ function entryCard(entry, nextId) {
   if (entry.notes) card.append(node("p", entry.notes));
   if (entry.notice) card.append(node("p", "Aviso solicitado " + noticeLabel(entry.notice), "meta"));
   const actions = node("div", "", "actions");
-  actions.append(button(entry.routine ? "Editar este día" : "Editar", () => edit(entry)));
+  actions.append(button(entry.projectId ? "Abrir proyecto" : entry.routine ? "Editar este día" : "Editar", () => {
+    edit(entry.projectId ? state.entries.find((item) => item.id === entry.projectId) : entry);
+  }));
   if (entry.kind === "Pendiente") actions.append(button(entry.done ? "Reabrir" : "Marcar hecho", () => {
     const next = { ...state, entries: state.entries.map((item) => item.id === entry.id ? { ...item, done: !item.done } : item) };
     if (save(next, entry.done ? "Pendiente reabierto." : "Pendiente completado.")) drawDay();
@@ -156,6 +169,7 @@ function drawDay() {
   $("schedule").replaceChildren(...(scheduled.length ? scheduled.map((entry) => entryCard(entry, nextId)) : [node("p", "No hay bloques programados para este día.", "empty")]));
   $("tasks").replaceChildren(...(pending.length ? pending.sort((a, b) => Number(a.done) - Number(b.done)).map((entry) => entryCard(entry)) : [node("p", "No hay pendientes sin hora para este día.", "empty")]));
   if (!dirtyReflection) note.value = state.notes[selected] || "";
+  moodField.value = state.moods[selected] || "";
   $("habits").replaceChildren(...state.habits.map((habit) => {
     const label = node("label", "", "check");
     const control = document.createElement("input");
@@ -215,7 +229,8 @@ function drawCalendar() {
   }
   if (view === "year") {
     const grid = node("div", "", "year");
-    const highlights = filtered(state.entries).filter((entry) => entry.day <= year + "-12-31" && (entry.until || entry.day) >= year + "-01-01")
+    const dated = datedMilestones();
+    const highlights = filtered([...state.entries, ...dated]).filter((entry) => entry.day <= year + "-12-31" && (entry.until || entry.day) >= year + "-01-01")
       .sort((first, second) => first.day.localeCompare(second.day));
     for (let index = 0; index < 12; index++) {
       const day = iso(new Date(year, index, 1));
@@ -228,9 +243,17 @@ function drawCalendar() {
     }
     const projects = node("section", "", "card");
     projects.append(node("h2", "Metas y proyectos"));
-    const milestones = highlights.filter((entry) => entry.kind === "Proyecto o meta");
-    if (!milestones.length) projects.append(node("p", "Todavía no hay metas ni proyectos para este año.", "empty"));
-    milestones.forEach((entry) => projects.append(entryCard(entry)));
+    const inYear = new Set(highlights.filter((entry) => entry.projectId).map((entry) => entry.projectId));
+    const annualProjects = filtered(state.entries).filter((entry) => entry.kind === "Proyecto o meta" && (highlights.includes(entry) || inYear.has(entry.id)));
+    if (!annualProjects.length) projects.append(node("p", "Todavía no hay metas ni proyectos para este año.", "empty"));
+    annualProjects.forEach((entry) => {
+      projects.append(entryCard(entry));
+      const stages = (entry.milestones || []).slice().sort((a, b) => a.day.localeCompare(b.day));
+      if (!stages.length) return;
+      const list = node("ul");
+      stages.forEach((stage) => list.append(node("li", shortDate.format(parse(stage.day)) + " · " + stage.title)));
+      projects.append(list);
+    });
     calendar.replaceChildren(grid, projects);
   }
 }
@@ -281,9 +304,25 @@ function edit(entry) {
   }
   if (!entry?.routine) entryForm.elements.namedItem("kind").disabled = false;
   entryForm.elements.namedItem("fixed").checked = entry ? Boolean(entry.fixed) : true;
+  entryForm.elements.namedItem("milestones").value = (entry?.milestones || []).map((stage) => stage.day + " " + stage.title).join("\n");
+  showProjectFields();
   $("entry-title").textContent = entry?.routine ? "Editar la rutina de este día" : entry ? "Editar" : "Añadir";
   $("delete-entry").hidden = !entry;
   entryDialog.showModal();
+}
+
+function showProjectFields() {
+  const project = !activeEntry?.routine && entryForm.elements.namedItem("kind").value === "Proyecto o meta";
+  $("project-fields").hidden = $("project-fields").disabled = !project;
+}
+entryForm.elements.namedItem("kind").addEventListener("change", showProjectFields);
+
+function readMilestones(input) {
+  return (input || "").split("\n").map((line) => line.trim()).filter(Boolean).map((line) => {
+    const match = /^(\d{4}-\d{2}-\d{2})\s+(.+)$/u.exec(line);
+    if (!match || iso(parse(match[1])) !== match[1]) throw Error("Revisa la fecha de «" + line + "». Usa AAAA-MM-DD seguido del nombre del hito.");
+    return { day: match[1], title: match[2] };
+  });
 }
 
 entryForm.addEventListener("submit", (event) => {
@@ -305,6 +344,10 @@ entryForm.addEventListener("submit", (event) => {
     area: fields.area, day, until: fields.until || "", time: fields.time, end: fields.end, notes: fields.notes.trim(),
     fixed: fields.fixed === "on", notice: fields.notice, done: Boolean(activeEntry?.done)
   };
+  if (item.kind === "Proyecto o meta") {
+    try { item.milestones = readMilestones(fields.milestones); }
+    catch (error) { alert(error.message); return; }
+  }
   let next = { ...state, started: true };
   if (activeEntry?.routine) next.overrides = { ...state.overrides, [day]: { ...state.overrides[day], [item.id]: item } };
   else next.entries = [...state.entries.filter((entry) => entry.id !== item.id), item];
@@ -332,6 +375,10 @@ $("habit-form").addEventListener("submit", (event) => {
   }
 });
 note.addEventListener("input", () => { dirtyReflection = note.value !== (state.notes[selected] || ""); });
+$("mood-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  save({ ...state, moods: { ...state.moods, [selected]: moodField.value } }, "Estado de ánimo guardado en este iPad.");
+});
 $("journal-form").addEventListener("submit", (event) => {
   event.preventDefault();
   if (save({ ...state, notes: { ...state.notes, [selected]: note.value } }, "Reflexión guardada en este iPad.")) dirtyReflection = false;
@@ -499,7 +546,7 @@ function dailyPreview(answers, day) {
   const flexibleTask = state.entries.find((item) => item.id === answers.task);
   const gentle = ["Con poca energía", "Abrumada"].includes(answers.mood);
   const buffer = gentle ? 30 : 0;
-  const existing = planned(day).filter((item) => !item.done && (item.time || item.fixed && item.kind !== "Pendiente"));
+  const existing = planned(day).filter((item) => !item.done && (item.time || item.fixed && ["Compromiso", "Vacaciones"].includes(item.kind)));
   const slot = (item) => !item.time ? [0, 1440] :
     [asMinutes(item.time), item.end ? asMinutes(item.end) : Math.min(asMinutes(item.time) + 30, 1440)];
   const overlaps = (first, second) => first[0] < second[1] && second[0] < first[1];
